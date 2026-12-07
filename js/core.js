@@ -129,7 +129,9 @@ function renderTex(t, display) {
   if (texCache.has(key)) return texCache.get(key);
   let html;
   try {
-    html = window.katex.renderToString(texFix(t), { displayMode: display, throwOnError: true, strict: false });
+    // murd teksti sees on täissuuruses, muidu on lugeja ja nimetaja loetamatult väikesed
+    const big = !display && /\\frac(?![a-z])/.test(t) ? '\\displaystyle ' : '';
+    html = window.katex.renderToString(big + texFix(t), { displayMode: display, throwOnError: true, strict: false });
     if (display) html = splitAtRelations(html);
     else if (t.length <= 32) html = html.replace('class="katex"', 'class="katex keep"'); // lühike valem jääb ühele reale
   } catch (e) {

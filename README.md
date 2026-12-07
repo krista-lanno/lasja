@@ -21,7 +21,7 @@ Igas KT ülesandes:
 - arvude kontroll umbes 3% täpsusega ja vihjed levinud vigade kohta (märk, suurusjärk, ühik, ümardamine);
 - KT2-s visuaalsed selgitused: liikuvad molekulid ja rõhk, p-V diagramm koos kolviga, vabadusastmed, Coulombi jõud, väljajooned lohistatava proovilaenguga, potentsiaali värvikaart, laetud kuulikesed niitide otsas (õhus ja õlis), kiirenev elektron kondensaatoris, dielektrik, lähenevad prootonid, voolu liikumine skeemides, kasuliku võimsuse kõver.
 
-Filtrid teema, tüübi (tunnis / kodus / sarnane) ja oleku järgi, juhuslik järjekord. Avalehel teema peale vajutades harjutad ainult seda teemat. Edusammud salvestatakse brauseri `localStorage`-isse. Valemite sahtlis on konspekti valemid teemade kaupa ning eraldi matemaatika abivalemid (täisnurkne kolmnurk, logaritm, ruutvõrrand), mida loetakse jooniselt ja mis ei ole füüsika valemid.
+Avaleht on sisukord: teema nimele vajutades harjutad ainult seda teemat, numbrile vajutades avaneb ülesanne. Rea „Valik“ all on filtrid teema, tüübi (tunnis / kodus / sarnane) ja oleku järgi ning juhuslik järjekord. Edusammud salvestatakse brauseri `localStorage`-isse. Valemite sahtlis on konspekti valemid teemade kaupa ning eraldi matemaatika abivalemid (täisnurkne kolmnurk, logaritm, ruutvõrrand), mida loetakse jooniselt ja mis ei ole füüsika valemid.
 
 ## Failid
 
@@ -46,7 +46,7 @@ js/exam/fig.js        eksami joonised
 
 Valemid kuvatakse KaTeX-iga, mis on repos kaasas, nii et leht töötab ka ilma internetita.
 
-Valemite kirjutamine: tekstis `$...$`, eraldi real `$$...$$`, kümnendmurrud punktiga (kuvatakse komaga). Kogu kuvamine käib läbi funktsiooni `md()` failis `js/core.js`. Tühi rida lahenduskäigus on uus lõik. Kui valem on vigane, näeb brauseri konsoolis teadet „Valemit ei saanud kuvada“.
+Valemite kirjutamine: tekstis `$...$`, eraldi real `$$...$$`, kümnendmurrud punktiga (kuvatakse komaga). Kogu kuvamine käib läbi funktsiooni `md()` failis `js/core.js`. Murrud teksti sees (`\frac`) kuvatakse täissuuruses. Tühi rida lahenduskäigus on uus lõik. Kui valem on vigane, näeb brauseri konsoolis teadet „Valemit ei saanud kuvada“.
 
 ## Avaldamine GitHub Pagesis
 

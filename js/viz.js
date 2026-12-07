@@ -694,7 +694,7 @@
     }
     ch.forEach(c => {
       g.fillStyle = c.q > 0 ? pos : neg; g.beginPath(); g.arc(c.x, c.y, 10, 0, 7); g.fill();
-      g.fillStyle = '#fff'; g.font = 'bold 15px system-ui'; g.textAlign = 'center'; g.fillText(c.q > 0 ? '+' : '−', c.x, c.y + 5);
+      g.fillStyle = css('--panel', g.canvas); g.font = 'bold 15px system-ui'; g.textAlign = 'center'; g.fillText(c.q > 0 ? '+' : '−', c.x, c.y + 5);
     });
     (o.dots || []).forEach(([x, y, l]) => {
       g.strokeStyle = ink; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 5, 0, 7); g.stroke();

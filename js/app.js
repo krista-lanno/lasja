@@ -118,6 +118,8 @@
   function renderFilters() {
     keepFocus(() => {
       renderKt();
+      const fb = $('#fBlocks'); fb.innerHTML = '';
+      ktBlocks().forEach(b => fb.appendChild(option('checkbox', 'block', b, blockName(b), filters.blocks.includes(b), () => { toggle(filters.blocks, b, ktBlocks()); onFilter(); })));
       const fk = $('#fKinds'); fk.innerHTML = '';
       $('#filterKinds').hidden = isExam();
       $('#btnFormulas').hidden = isExam();
@@ -127,12 +129,24 @@
           k === 'S' ? 'Kogust leitud sarnased ülesanded (lisaharjutus)' : k === 'V' ? 'Kontrolltöö variantide ülesanded' : ''));
       });
       const fs = $('#fStatus'); fs.innerHTML = '';
-      (isExam() ? [['all', 'Kõik'], ['todo', 'Vastamata'], ['wrong', 'Vaja korrata']] : [['all', 'Kõik'], ['todo', 'Lahendamata'], ['wrong', 'Kus eksisin']]).forEach(([k, l]) => {
+      const states = isExam() ? [['all', 'Kõik'], ['todo', 'Vastamata'], ['wrong', 'Vaja korrata']] : [['all', 'Kõik'], ['todo', 'Lahendamata'], ['wrong', 'Kus eksisin']];
+      states.forEach(([k, l]) => {
         fs.appendChild(option('radio', 'status', k, l, filters.status === k, () => { filters.status = k; onFilter(); }));
       });
       $('#fRandom').checked = filters.random;
+      // praegune valik ühe lausena, et filtrid ei peaks kogu aeg lahti olema
+      const nb = ktBlocks().filter(b => filters.blocks.includes(b)), nk = ktKinds().filter(k => filters.kinds.includes(k));
+      $('#pickText').textContent = [
+        nb.length === ktBlocks().length ? 'kõik teemad' : nb.length === 1 ? BLOCKS[nb[0]] : nb.length + ' teemat',
+        isExam() || nk.length === ktKinds().length ? '' : nk.map(k => KINDS[k].toLowerCase()).join(', '),
+        filters.status === 'all' ? '' : states.find(x => x[0] === filters.status)[1].toLowerCase(),
+        filters.random ? 'juhuslik järjekord' : 'järjest'
+      ].filter(Boolean).join(', ');
+      $('#keyKinds').hidden = isExam();
+      $('#keyKinds').textContent = ktKinds().map(k => KIND_MARK[k] + ' ' + KINDS[k].toLowerCase()).join(' · ');
     });
   }
+  const KIND_MARK = { T: 't', K: 'k', S: 's', V: 'v' };
   const KT_STATE = { ok: 'vigadeta', part: 'oli vigu', started: 'pooleli' };
   const EXAM_STATE = { ok: 'teadsin', part: 'osaliselt', started: 'ei teadnud' };
   const ktKinds = () => Object.keys(KINDS).filter(k => inKt().some(p => p.k === k));
@@ -177,38 +191,50 @@
     return s && s.done ? (s.mistakes ? 'part' : 'ok') : (s && Object.keys(s.steps).length ? 'started' : '');
   }
 
+  // Sisukord liigub avalehe ja külgriba vahel; enne #main sisu vahetamist peab ta olema külgribal.
+  function placeContents(home) {
+    (home ? $('#homeContents') : $('#sidebar')).appendChild($('#contents'));
+    document.body.classList.toggle('at-home', home);
+  }
+  let opened = new Set(); // külgribal lahti olevad teemad
+
   function renderList() {
     keepFocus(() => {
+      const home = currentId === null, lines = isExam() && !home;
       const box = $('#plist'); box.innerHTML = '';
       const list = filtered();
       $('#listLabel').textContent = `${isExam() ? 'Küsimused' : 'Ülesanded'} (${list.length})`;
       $('#btnAllBlocks').hidden = ktBlocks().every(b => filters.blocks.includes(b));
+      if (!list.length) box.innerHTML = '<p class="empty">Selliste filtritega ülesandeid pole.</p>';
       ktBlocks().forEach(b => {
-        const on = filters.blocks.includes(b);
         const all = computeStats(ALL.filter(p => p.b === b));
+        const open = home || opened.has(b);
         const sec = document.createElement('section');
-        sec.className = 'topic' + (on ? '' : ' off');
-        const head = option('checkbox', 'block', b, blockName(b), on, () => { toggle(filters.blocks, b, ktBlocks()); onFilter(); });
-        head.classList.add('topic-head');
-        head.insertAdjacentHTML('beforeend', `<span class="count">${all.done}/${all.total}</span>`);
-        sec.appendChild(head);
-        const items = list.filter(p => p.b === b);
+        sec.className = 'topic' + (filters.blocks.includes(b) ? '' : ' off') + (open ? ' open' : '') + (isExam() ? ' range' : '');
+        sec.innerHTML = `<h3><button type="button" class="tname" data-fk="t-${b}" ${home ? '' : `aria-expanded="${open}"`}><span class="tnum">${b < 16 ? b : examRange(b)}</span><span>${BLOCKS[b]}</span></button></h3><span class="count">${all.done}/${all.total}</span>`;
+        // avalehel harjutab teema nimi ainult seda teemat, külgribal avab teema ülesanded
+        sec.querySelector('.tname').addEventListener('click', () => {
+          if (home) { setBlocks([b]); start(); return; }
+          if (opened.has(b)) opened.delete(b); else opened.add(b);
+          renderList();
+        });
+        const items = open ? list.filter(p => p.b === b) : [];
         if (items.length) {
           const ol = document.createElement('ol');
-          ol.className = isExam() ? 'plines' : 'pgrid';
+          ol.className = lines ? 'plines' : 'pnums';
           items.forEach(p => {
             const li = document.createElement('li');
             const st = stateOf(p), cur = p.uid === currentId;
-            li.innerHTML = `<button type="button" class="pitem ${st}" data-fk="p-${p.uid}" title="${isExam() ? escHtml(p.text).replace(/"/g, '&quot;') : STATE_TEXT[st]}" ${cur ? 'aria-current="true"' : ''}>
-              <b>${p.short || p.id}</b> <span>${isExam() ? p.text : KINDS[p.k]}</span><span class="sr">, ${isExam() ? EXAM_STATE[st] || 'vastamata' : STATE_TEXT[st]}</span></button>`;
+            const state = isExam() ? EXAM_STATE[st] || 'vastamata' : STATE_TEXT[st];
+            li.innerHTML = `<button type="button" class="pitem ${st}" data-fk="p-${p.uid}" title="${isExam() ? escHtml(p.text).replace(/"/g, '&quot;') : KINDS[p.k] + ', ' + state}" ${cur ? 'aria-current="true"' : ''}>` +
+              `<b>${p.short || p.id}</b>${lines ? ` <span>${md(p.text)}</span>` : isExam() ? '' : `<small aria-hidden="true">${KIND_MARK[p.k]}</small>`}<span class="sr">${isExam() ? '' : ', ' + KINDS[p.k]}, ${state}</span></button>`;
             li.firstElementChild.addEventListener('click', () => { closeSidebar(); openProblem(p.uid); });
             ol.appendChild(li);
           });
           sec.appendChild(ol);
-        }
+        } else if (open && !home) sec.insertAdjacentHTML('beforeend', '<p class="empty">Praeguse valikuga siin ülesandeid pole.</p>');
         box.appendChild(sec);
       });
-      if (!list.length) box.insertAdjacentHTML('afterbegin', '<p class="empty">Selliste filtritega ülesandeid pole.</p>');
     });
   }
   function showCurrentInList() {
@@ -225,12 +251,6 @@
     document.title = SITE;
     const main = $('#main');
     const kt = filters.kt;
-    const rows = ktBlocks().map(k => {
-      const s = computeStats(ALL.filter(p => p.b === +k));
-      const pct = s.total ? Math.round(100 * s.done / s.total) : 0;
-      return `<li><button type="button" class="trow" data-b="${k}"><span class="tnum">${k < 16 ? k : examRange(k)}</span><span class="tname">${BLOCKS[k]}</span>
-        <span class="bar"><span style="width:${pct}%"></span></span><span class="count">${s.done}/${s.total}</span></button></li>`;
-    }).join('');
     const intro = kt === 3
       ? `<p>Kõik 225 eksami kordamisküsimust. Vasta enne ise (paberil või vastuse kastis) ja võrdle siis konspekti järgi kirjutatud vastusega. Iga vastuse all on kirjas, kust konspektist see pärit on.</p>`
       : kt === 1
@@ -238,23 +258,18 @@
       Iga ülesanne on jaotatud sammudeks: vali valem, avalda suurus, arvuta vahetulemus, joonesta jõud. Vihje saad igal sammul, terve lahendus avaneb alles siis, kui ise küsid.</p>`
       : `<p>Teine kontrolltöö: ideaalne gaas ja termodünaamika (kogu I, nädal 8), elektrostaatika ja alalisvool (kogu II). Kõik tunnis ja kodus lahendatud ülesanded ning kogust leitud sarnased ülesanded.
       Iga ülesanne on sammudeks jaotatud. Paljudes ülesannetes on visuaalne selgitus: liikuvad molekulid, väljajooned, voolav vool skeemis. Neid saab liigutada ja peatada.</p>`;
-    main.innerHTML = `<header class="band on-dark homeband">
-      <div class="wrap">
-        <div class="homeintro">
-          <h1>${kt === 3 ? 'Eksami kordamine' : KTS[kt].short + ' kordamine'}: ${KTS[kt].name.toLowerCase()}</h1>
+    placeContents(false);
+    main.innerHTML = `<div class="wrap home">
+      <header class="opening">
+        <div>
           <p class="src">${KTS[kt].sub}</p>
+          <h1>${kt === 3 ? 'Eksami kordamine' : KTS[kt].short + ' kordamine'}: ${KTS[kt].name.toLowerCase()}</h1>
           ${intro}
-          <div class="actions"><button type="button" class="btn primary lg" id="btnStart"></button><span class="stats" data-stats></span></div>
+          <div class="actions"><button type="button" class="btn primary" id="btnStart"></button><span class="muted">Või vali teema, et harjutada ainult seda.</span></div>
         </div>
         <div class="homefig" aria-hidden="true">${heroFig(kt)}</div>
-      </div>
-    </header>
-    <div class="wrap homebody">
-      <section class="hometopics">
-        <h2>Teemad</h2>
-        <p class="muted">Vali teema, et harjutada ainult seda.</p>
-        <ul class="topics${kt === 3 ? ' wide' : ''}">${rows}</ul>
-      </section>
+      </header>
+      <div id="homeContents"></div>
       <section class="howto">
         ${kt === 3 ? `<h2>Kuidas harjutada</h2>
         <ul>
@@ -271,8 +286,8 @@
       </section>
       ${kt === 2 && window.HOMEVIZ ? `<section class="homeviz"><h2>Visuaalsed selgitused</h2><div class="homevizgrid">${window.HOMEVIZ}</div></section>` : ''}
     </div>`;
+    placeContents(true);
     $('#btnStart').addEventListener('click', start);
-    main.querySelectorAll('.trow').forEach(b => b.addEventListener('click', () => { setBlocks([+b.dataset.b]); start(); }));
     renderStart();
     renderStats();
     if (window.Viz) Viz.mount(main);
@@ -328,6 +343,9 @@
     if (!p) return;
     if (p.kt !== filters.kt) { filters.kt = p.kt; save(FILTER_KEY, filters); renderFilters(); renderStats(); }
     currentId = id;
+    placeContents(false);
+    $('#pick').open = false;
+    if (!opened.has(p.b)) opened = new Set([p.b]);
     if (!queue.includes(id)) rebuildQueue();
     setHash(id);
     if (p.kt === 3) { openExam(p); return; }
@@ -343,15 +361,15 @@
       (p.formulas ? `<details class="given pform"><summary>Kasutatavad valemid</summary><div>${md(p.formulas)}</div></details>` : '') +
       (p.given ? `<details class="given"><summary>Andmed ja mida leida</summary><div>${md(p.given)}</div></details>` : '');
     main.innerHTML = `<article class="problem">
-      <header class="band on-dark">
-        <div class="wrap">
+      <header class="wrap phead">
+        <div>
           <p class="pmeta">${meta}${s && s.done ? `<span class="badge">${icon('check')}lahendatud${s.mistakes ? '' : ' vigadeta'}</span>` : ''}</p>
           <h1 class="pnum">${title}</h1>
           <div class="ptext">${md(p.text)}</div>
         </div>
       </header>
       <div class="stepbar"><div class="wrap">
-        <ol class="segs" id="segs" aria-label="Sammud">${p.steps.map((x, i) => `<li><span class="sr">Samm ${i + 1}</span></li>`).join('')}</ol>
+        <ol class="segs${p.steps.length > 4 ? ' many' : ''}" id="segs" aria-label="Sammud">${p.steps.map((x, i) => `<li><span class="sr">Samm </span>${i + 1}</li>`).join('')}</ol>
         <span class="sbtitle" aria-hidden="true">${title}</span></div></div>
       <div class="wrap work${side ? '' : ' single'}">
         ${side ? `<aside class="pside" aria-label="Joonis ja andmed">${side}</aside>` : ''}
@@ -399,8 +417,8 @@
     view = { p };
     document.title = 'Küsimus ' + p.id + ' · ' + SITE;
     main.innerHTML = `<article class="problem exam">
-      <header class="band on-dark">
-        <div class="wrap">
+      <header class="wrap phead">
+        <div>
           <p class="pmeta">${BLOCKS[p.b]}${badge}</p>
           <h1 class="pnum">Küsimus ${p.id}</h1>
           <div class="ptext">${md(p.text)}</div>
@@ -413,8 +431,8 @@
         <div id="exOrder"></div>
         <div class="sbtns" id="exBtns">
           <button type="button" class="btn primary" id="exShow">Näita vastust</button>
-          ${p.miss === 'full' ? '' : '<button type="button" class="btn" id="exHintBtn">Vihje</button>'}
-          ${ders.length ? '<button type="button" class="btn" id="exOrdBtn">Järjesta tuletuskäik</button>' : ''}
+          ${p.miss === 'full' ? '' : '<button type="button" class="btn ghost" id="exHintBtn">Vihje</button>'}
+          ${ders.length ? '<button type="button" class="btn ghost" id="exOrdBtn">Järjesta tuletuskäik</button>' : ''}
           <button type="button" class="btn ghost" id="exSkip">Jäta vahele →</button>
         </div>
         <div class="solution" id="exAns" hidden></div>
@@ -547,12 +565,12 @@
     card.className = 'step';
     card.setAttribute('aria-label', `Samm ${i + 1}/${steps.length}`);
     markStep(i, false);
-    card.innerHTML = `<h2 class="shead"><span class="snum">Samm ${i + 1}/${steps.length}</span> <span class="stype">${TYPE_LABEL[st.type] || ''}</span></h2>
+    card.innerHTML = `<h2 class="shead"><span class="snum"><span class="sr">Samm </span>${i + 1}</span> <span class="stype">${TYPE_LABEL[st.type] || ''}</span></h2>
       <div class="sq">${md(st.q)}</div>
       <div class="sbody"></div>
       <div class="sbtns">
         <button type="button" class="btn primary" data-a="check">Kontrolli</button>
-        ${st.hint ? '<button type="button" class="btn" data-a="hint">Vihje</button>' : ''}
+        ${st.hint ? '<button type="button" class="btn ghost" data-a="hint">Vihje</button>' : ''}
         <button type="button" class="btn ghost" data-a="reveal">Näita vastust</button>
       </div>
       <div class="shint" aria-live="polite" hidden></div>

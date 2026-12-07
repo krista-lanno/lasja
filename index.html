@@ -5,22 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Füüsika KT kordamine</title>
 <meta name="description" content="Interaktiivne harjutusleht füüsika kontrolltöödeks ja eksamiks: ülesanded sammhaaval ja kõik eksami teooriaküsimused.">
-<meta name="theme-color" content="#020d2f">
+<meta name="theme-color" content="#f5f6f3">
 <link rel="stylesheet" href="vendor/katex/katex.min.css">
 <link rel="stylesheet" href="css/style.css">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%23032c7d'/%3E%3Cpath d='M7 25L22 10' stroke='white' stroke-width='3'/%3E%3Cpath d='M26 6l-3 10-7-7z' fill='white'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%232f3a55'/%3E%3Cpath d='M7 25L22 10' stroke='%23f5f6f3' stroke-width='3'/%3E%3Cpath d='M26 6l-3 10-7-7z' fill='%23f5f6f3'/%3E%3C/svg%3E">
 </head>
 <body>
 <a class="skip" href="#main" onclick="event.preventDefault();document.getElementById('main').focus()">Liigu sisu juurde</a>
-<header class="topbar on-dark">
+<header class="topbar">
   <button type="button" class="iconbtn only-mobile" id="btnList" aria-label="Ülesannete nimekiri" aria-controls="sidebar" aria-expanded="false"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14"/></svg></button>
-  <a class="brand" href="#" aria-label="Füüsika KT kordamine, avaleht">
-    <svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><path class="shaft" d="M3 21L16.5 7.5"/><path d="M21 3l-3 9.5-6.5-6.5z"/></svg>
-    <span class="brand-title">Füüsika KT kordamine</span>
-  </a>
+  <a class="brand" href="#">Füüsika KT kordamine</a>
   <nav class="ktswitch" id="ktSwitch" aria-label="Kontrolltöö või eksam"></nav>
-  <div class="stats" data-stats></div>
-  <button type="button" class="btn" id="btnFormulas">Valemid</button>
+  <button type="button" class="navbtn" id="btnFormulas">Valemid</button>
 </header>
 
 <div class="layout">
@@ -29,26 +25,31 @@
       <strong>Ülesannete nimekiri</strong>
       <button type="button" class="iconbtn" id="btnCloseList" aria-label="Sulge"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15"/></svg></button>
     </div>
-    <div class="filters">
-      <fieldset class="filter" id="filterKinds">
-        <legend>Ülesande tüüp</legend>
-        <div class="fopts" id="fKinds"></div>
-      </fieldset>
-      <fieldset class="filter">
-        <legend>Näita</legend>
-        <div class="fopts" id="fStatus"></div>
-      </fieldset>
-    </div>
-    <label class="fopt switch"><input type="checkbox" id="fRandom" checked><span>Juhuslik järjekord</span></label>
-    <div class="listhead">
-      <h2 id="listLabel">Ülesanded</h2>
+    <!-- Sisukord on üks ja sama plokk: avalehel lehe sees, ülesande juures külgribal (vt placeContents) -->
+    <div class="contents" id="contents">
+      <div class="listhead">
+        <h2 id="listLabel">Ülesanded</h2>
+        <div class="stats" data-stats></div>
+      </div>
+      <details class="pick" id="pick">
+        <summary><span><b>Valik:</b> <span id="pickText"></span></span></summary>
+        <div class="filters">
+          <fieldset class="filter wide"><legend>Teemad</legend><div class="fopts" id="fBlocks"></div></fieldset>
+          <fieldset class="filter" id="filterKinds"><legend>Ülesande tüüp</legend><div class="fopts" id="fKinds"></div></fieldset>
+          <fieldset class="filter"><legend>Näita</legend><div class="fopts" id="fStatus"></div></fieldset>
+          <fieldset class="filter"><legend>Järjekord</legend><div class="fopts"><label class="fopt"><input type="checkbox" id="fRandom" checked><span>Juhuslik järjekord</span></label></div></fieldset>
+        </div>
+      </details>
       <button type="button" class="linkbtn" id="btnAllBlocks" hidden>Kõik teemad</button>
+      <div id="plist"></div>
+      <div class="listfoot">
+        <ul class="key" aria-hidden="true">
+          <li><i class="ok">12</i><span id="keyOk"></span></li><li><i class="part">12</i><span id="keyPart"></span></li><li><i class="started">12</i><span id="keyStarted"></span></li>
+        </ul>
+        <p class="key" id="keyKinds" aria-hidden="true"></p>
+        <button type="button" class="linkbtn reset" id="btnReset">Kustuta kõik tulemused</button>
+      </div>
     </div>
-    <ul class="key" aria-hidden="true">
-      <li><i class="ok"></i><span id="keyOk"></span></li><li><i class="part"></i><span id="keyPart"></span></li><li><i class="started"></i><span id="keyStarted"></span></li>
-    </ul>
-    <div id="plist"></div>
-    <button type="button" class="linkbtn reset" id="btnReset">Kustuta kõik tulemused</button>
   </aside>
   <div class="scrim" id="scrim"></div>
 

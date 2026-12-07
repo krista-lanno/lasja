@@ -9,9 +9,11 @@
   let nid = 0;
   const reduce = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  function css(name) {
-    return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || '#888';
+  // värv loetakse elemendilt endalt, sest joonised on ka tumedas režiimis heledal taustal
+  function css(name, node) {
+    return getComputedStyle(node || document.documentElement).getPropertyValue(name).trim() || '#888';
   }
+  const comma = (v, n) => v.toFixed(n).replace('.', ',');
   function el(tag, attrs, parent) {
     const e = document.createElementNS(NS, tag);
     for (const k in attrs) e.setAttribute(k, attrs[k]);
@@ -52,7 +54,7 @@
     host.innerHTML = '';
     host.classList.add('vizbox');
     const head = h('div', 'vizhead');
-    head.appendChild(h('span', 'viztitle', '🎬 ' + tex(title || 'Visuaalne selgitus')));
+    head.appendChild(h('span', 'viztitle', tex(title || 'Visuaalne selgitus')));
     host.appendChild(head);
     const stage = h('div', 'vizstage');
     host.appendChild(stage);
@@ -62,9 +64,9 @@
     return { head, stage, ctl };
   }
   function playBtn(f, a) {
-    const b = h('button', 'iconbtn small vizplay');
+    const b = h('button', 'btn ghost sm vizplay');
     b.type = 'button';
-    const set = () => { b.textContent = a.playing ? '⏸ Paus' : '▶ Mängi'; };
+    const set = () => { b.innerHTML = icon(a.playing ? 'pause' : 'play') + (a.playing ? 'Paus' : 'Mängi'); };
     a.playing = !reduce();
     set();
     b.addEventListener('click', () => { a.playing = !a.playing; a.last = null; set(); });
@@ -73,7 +75,7 @@
   }
   function slider(f, label, min, max, step, val, onInput, fmtv) {
     const w = h('label', 'vizslider');
-    const s = h('span', 'vizsl', label);
+    const s = h('span', 'vizsl', subHtml(label));
     const i = document.createElement('input');
     i.type = 'range'; i.min = min; i.max = max; i.step = step; i.value = val;
     const out = h('span', 'vizval', fmtv ? fmtv(+val) : '');
@@ -83,7 +85,7 @@
     return i;
   }
   function button(f, label, onClick) {
-    const b = h('button', 'btn ghost sm', label);
+    const b = h('button', 'btn sm', label);
     b.type = 'button';
     b.addEventListener('click', onClick);
     f.ctl.appendChild(b);
@@ -142,7 +144,7 @@
     const a = { root: host, playing: true, last: null };
     playBtn(f, a);
     if (o.sliders !== false) {
-      slider(f, 'Temperatuur T', 0.3, 3, 0.1, st.T, v => { st.T = v; }, v => '×' + v.toFixed(1));
+      slider(f, 'Temperatuur T', 0.3, 3, 0.1, st.T, v => { st.T = v; }, v => '×' + comma(v, 1));
       slider(f, 'Molekulide arv N', 5, 160, 1, st.mols.length, v => {
         while (st.mols.length > v) st.mols.pop();
         if (st.mols.length < v) add(mix[0], v - st.mols.length);
@@ -172,32 +174,33 @@
       draw();
     };
     function draw() {
+      const col = {};
+      ['muted', 'line', 'bad', 'ink'].concat(mix.map(sp => sp.c || 'accent')).forEach(c => { col[c] = css('--' + c, g.canvas); });
       g.clearRect(0, 0, W, H);
-      g.strokeStyle = css('--muted'); g.lineWidth = 2.5;
+      g.strokeStyle = col.muted; g.lineWidth = 2.5;
       g.strokeRect(box.x, box.y, box.w, box.h);
       st.mols.forEach(m => {
-        g.fillStyle = css('--' + (m.c === 'accent' ? 'accent' : m.c));
+        g.fillStyle = col[m.c];
         g.beginPath(); g.arc(m.x, m.y, m.r, 0, Math.PI * 2); g.fill();
       });
       // manomeeter
       const px = 270, py = 40, ph = 160;
-      g.fillStyle = css('--line'); g.fillRect(px, py, 26, ph);
+      g.fillStyle = col.line; g.fillRect(px, py, 26, ph);
       const ref = st.base || st.pAvg || 1;
       const frac = Math.min(1, st.pAvg / (ref * 3));
-      g.fillStyle = css('--bad'); g.fillRect(px, py + ph * (1 - frac), 26, ph * frac);
-      g.fillStyle = css('--ink'); g.font = '13px system-ui, sans-serif';
+      g.fillStyle = col.bad; g.fillRect(px, py + ph * (1 - frac), 26, ph * frac);
+      g.fillStyle = col.ink; g.font = '14px "Lasja Sans", system-ui, sans-serif';
       g.fillText('rõhk p', px - 4, py - 10);
-      g.fillStyle = css('--muted');
+      g.fillStyle = col.muted;
       g.fillText('N = ' + st.mols.length, px - 10, py + ph + 18);
       if (mix.length > 1) {
         mix.forEach((sp, i) => {
-          g.fillStyle = css('--' + sp.c); g.beginPath(); g.arc(box.x + 12 + i * 90, H - 4, 4, 0, 7); g.fill();
-          g.fillStyle = css('--ink'); g.fillText(sp.l, box.x + 20 + i * 90, H);
+          g.fillStyle = col[sp.c]; g.beginPath(); g.arc(box.x + 12 + i * 90, H - 4, 4, 0, 7); g.fill();
+          g.fillStyle = col.ink; g.fillText(sp.l, box.x + 20 + i * 90, H);
         });
       }
     }
-    info.innerHTML = o.info || 'Iga põrge seinaga annab seinale väikese tõuke. Rõhk on nende tõugete summa ajaühikus ja pinnaühiku kohta: rohkem molekule või kiiremad molekulid (kõrgem $T$) annavad suurema rõhu, $p = nkT$.';
-    info.innerHTML = tex(info.innerHTML);
+    info.innerHTML = tex(o.info || 'Iga põrge seinaga annab seinale väikese tõuke. Rõhk on nende tõugete summa ajaühikus ja pinnaühiku kohta: rohkem molekule või kiiremad molekulid (kõrgem $T$) annavad suurema rõhu, $p = nkT$.');
     draw();
     animate(a);
   }
@@ -245,7 +248,7 @@
     const heat = el('g', { class: 'vheat' }, svg);
     for (let i = 0; i < 3; i++) arrow(svg, cx + 18 + i * 22, cy + ch + 30, cx + 18 + i * 22, cy + ch + 6, 'pos', heat);
     el('text', { x: cx + cw + 4, y: cy + ch + 24, class: 'vtext small pos' }, heat).textContent = 'Q';
-    const tLab = el('text', { x: cx, y: cy - 8, class: 'vtext small' }, svg);
+    const tLab = el('text', { x: cx + cw / 2 + 8, y: 14, class: 'vtext small' }, svg);
     tLab.textContent = proc === 'T' ? 'T = const' : 'T kasvab';
     const a = { root: host, playing: true, last: null, s: 0, dir: 1, hold: 0 };
     playBtn(f, a);
@@ -492,7 +495,7 @@
     slider(f, 'Laeng q', 0.05, 2.5, 0.01, st.K, v => { st.K = v; draw(); });
     if (o.medium) {
       button(f, 'Õhk / õli', () => { st.oil = !st.oil; draw(); });
-      slider(f, 'Kuuli tihedus ρ/ρ_õli', 1.3, 4, 0.05, st.rho, v => { st.rho = v; draw(); }, v => v.toFixed(2));
+      slider(f, 'Kuuli tihedus ρ/ρ_õli', 1.3, 4, 0.05, st.rho, v => { st.rho = v; draw(); }, v => comma(v, 2));
     }
     draw();
   }
@@ -675,9 +678,8 @@
     const f = frame(host, o.title || 'Potentsiaal laengute ümber', o.cap || 'Potentsiaal on skalaar: punktis liidetakse üksikute laengute potentsiaalid $\\varphi_i = \\frac{q_i}{4\\pi\\varepsilon_0 r_i}$ märki arvestades. Punane = positiivne, sinine = negatiivne potentsiaal. Kõrvuti olevad jooned on ekvipotentsiaalpinnad.');
     const g = canvas(f.stage, W, H);
     const ch = o.charges;
-    const img = g.createImageData ? null : null;
     const cell = 4;
-    const pos = css('--pos'), neg = css('--neg');
+    const pos = css('--pos', g.canvas), neg = css('--neg', g.canvas), ink = css('--ink', g.canvas);
     function hex(c) { const m = /#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i.exec(c); return m ? [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)] : [200, 60, 60]; }
     const cp = hex(pos), cn = hex(neg);
     for (let x = 0; x < W; x += cell) for (let y = 0; y < H; y += cell) {
@@ -695,8 +697,8 @@
       g.fillStyle = '#fff'; g.font = 'bold 15px system-ui'; g.textAlign = 'center'; g.fillText(c.q > 0 ? '+' : '−', c.x, c.y + 5);
     });
     (o.dots || []).forEach(([x, y, l]) => {
-      g.strokeStyle = css('--ink'); g.lineWidth = 2; g.beginPath(); g.arc(x, y, 5, 0, 7); g.stroke();
-      g.fillStyle = css('--ink'); g.font = '13px system-ui'; g.textAlign = 'left'; g.fillText(l, x + 8, y - 6);
+      g.strokeStyle = ink; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 5, 0, 7); g.stroke();
+      g.fillStyle = ink; g.font = '14px "Lasja Sans", system-ui'; g.textAlign = 'left'; g.fillText(l, x + 8, y - 6);
     });
   }
 
@@ -715,12 +717,13 @@
       n.dataset.on = '1';
       try { TYPES[r.type](n, r.opts); } catch (e) { n.textContent = ''; console.error(e); }
     });
+    fixSvgSubs(root);
   }
 
   /* =====================================================================
      Skeemide joonistamine (CK). Koordinaadid SVG ühikutes.
      ===================================================================== */
-  const sub = t => String(t).replace(/_([A-Za-zšV0-9,{}]+)/g, (m, x) => `<tspan baseline-shift="sub" font-size="75%">${x.replace(/[{}]/g, '')}</tspan>`);
+  const sub = subSvg;
   const CK = {
     // juhe punktide kaudu; I > 0 -> voolu animatsioon juhtme suunas (kiirus võrdeline I-ga)
     wire(pts, I, cls) {
@@ -750,7 +753,7 @@
       const long = v ? `<line x1="${x - 13}" y1="${y + a}" x2="${x + 13}" y2="${y + a}" class="ckb"/>` : `<line x1="${x + a}" y1="${y - 13}" x2="${x + a}" y2="${y + 13}" class="ckb"/>`;
       const short = v ? `<line x1="${x - 7}" y1="${y - a}" x2="${x + 7}" y2="${y - a}" class="ckb thick"/>` : `<line x1="${x - a}" y1="${y - 7}" x2="${x - a}" y2="${y + 7}" class="ckb thick"/>`;
       return `<rect x="${x - 7}" y="${y - 7}" width="14" height="14" class="ckgap"/>` + long + short +
-        (label ? `<text x="${x + (lx != null ? lx : (v ? 18 : 0))}" y="${y + (ly != null ? ly : (v ? 5 : -18))}" class="ckt" text-anchor="${v && lx == null ? 'start' : 'middle'}">${sub(label)}</text>` : '');
+        (label ? `<text x="${x + (lx != null ? lx : (v ? 18 : 0))}" y="${y + (ly != null ? ly : (v ? 5 : -18))}" class="ckt" text-anchor="${v && (lx == null || lx > 0) ? 'start' : 'middle'}">${sub(label)}</text>` : '');
     },
     // kondensaator
     C(x, y, vert, label, lx, ly) {

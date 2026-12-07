@@ -102,30 +102,145 @@ function frc(q, scene, ex, hint) {
   return { type: 'forces', q, scene, ex: ex || '', hint: hint || '' };
 }
 
-/* ---------- Matemaatika kuvamine ---------- */
+/* ---------- Matemaatika kuvamine ----------
+   Kõik valemid käivad läbi ühe tee: md() leiab tekstist $...$ ja $$...$$, texFix() ühtlustab
+   kirjapildi ja renderTex() teeb KaTeX-iga HTML-i. Andmefailides olevat TeX-i ei muudeta. */
 
-// TeX-is kirjutame kümnendmurrud punktiga, kuvamisel tehakse neist komad.
+const texCache = new Map();
+
 function texFix(t) {
-  return t.replace(/(\d)\.(\d)/g, '$1{,}$2');
+  return t
+    // TeX-is kirjutame kümnendmurrud punktiga, kuvamisel tehakse neist komad
+    .replace(/(\d)\.(\d)/g, '$1{,}$2')
+    // arv kujul 9·10^9 ei jagune kahele reale
+    .replace(/(\d)\s*\\cdot\s*(?=10\^)/g, '$1\\cdot\\nobreak ')
+    // KaTeX ei tunne märki · käsu \text sees (\text{N·m} annaks punase veateate)
+    .replace(/\\text\{[^{}]*\}/g, m => m.replace(/·/g, '}{\\cdot}\\text{'))
+    // astendaja kõrgus käib viimase ühiku, mitte terve kaldkriipsuga murru järgi: \text{m/s}^2
+    .replace(/\\text\{([^{}]*\/)([^{}/]+)\}\^/g, '\\text{$1}\\text{$2}^')
+    // sõnalised indeksid (kogu, min, pöörd) püstkirjas, muidu loetakse neid tähtede korrutisena
+    .replace(/_\{(el|[a-zõäöüšž]{3,}(?:,[a-zõäöüšž]{3,})*)\}/g, '_{\\text{$1}}');
 }
+
+function escHtml(t) { return t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
 
 function renderTex(t, display) {
-  if (window.katex) {
-    try {
-      return window.katex.renderToString(texFix(t), { displayMode: display, throwOnError: false, strict: false });
-    } catch (e) { /* kukub alla */ }
+  const key = (display ? 'D' : 'I') + t;
+  if (texCache.has(key)) return texCache.get(key);
+  let html;
+  try {
+    html = window.katex.renderToString(texFix(t), { displayMode: display, throwOnError: true, strict: false });
+    if (display) html = splitAtRelations(html);
+    else if (t.length <= 32) html = html.replace('class="katex"', 'class="katex keep"'); // lühike valem jääb ühele reale
+  } catch (e) {
+    console.error('Valemit ei saanud kuvada:', t, e);
+    html = display ? '<span class="tex-fallback">' + escHtml(t) + '</span>' : '<code>' + escHtml(t) + '</code>';
   }
-  const esc = t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
-  return display ? '<div class="tex-fallback">' + esc + '</div>' : '<code>' + esc + '</code>';
+  texCache.set(key, html);
+  return html;
 }
 
-/* Teksti sisse kirjutatud $...$ ja $$...$$ muudetakse valemiteks. Ülejäänud on HTML. */
-function md(s) {
+/* Eraldi real seisev valem jagatakse rühmadeks (koma ja \quad järel või ⇒ ees algab uus valem) ja
+   rühma sees osadeks seosemärkide (=, ≈) ees. Kui kõik mahub reale, ei muutu midagi; kitsal ekraanil
+   algab uus rida uue valemi või seosemärgiga, mitte suvalisest kohast. */
+function splitAtRelations(html) {
+  const tpl = document.createElement('template');
+  tpl.innerHTML = html;
+  const root = tpl.content.querySelector('.katex-html');
+  if (!root) return html;
+  const is = (n, cls) => n.classList.contains(cls);
+  const groups = [];
+  let group, part;
+  const open = (cls, parent) => { const e = document.createElement('span'); e.className = cls; if (parent) parent.appendChild(e); return e; };
+  const newGroup = () => { groups.push(group = open('eqgroup')); part = open('eqpart', group); };
+  // tõstab sõlmed alates kohast k uude osasse
+  const moveTail = (base, k) => {
+    const tail = Array.from(base.children).slice(k), b = open('base', part);
+    tail.forEach(n => b.appendChild(n));
+    return b;
+  };
+  newGroup();
+  Array.from(root.children).forEach(base => {
+    part.appendChild(base);
+    const kids = Array.from(base.children);
+    const punct = kids.findIndex(n => is(n, 'mpunct'));
+    let gap = punct < 0 ? -1 : kids.findIndex((n, i) => i > punct && is(n, 'mspace') && parseFloat(n.style.marginRight) >= 1);
+    while (gap > 0 && kids[gap + 1] && is(kids[gap + 1], 'mspace')) gap++;
+    if (gap > 0 && kids[gap + 1]) { newGroup(); base = moveTail(base, gap + 1); }
+    // KaTeX jätab seosemärgi eelmise osa lõppu: tõstame selle järgmise osa algusesse
+    let k = base.children.length - 1;
+    while (k >= 0 && is(base.children[k], 'mspace')) k--;
+    if (k < 1 || !is(base.children[k], 'mrel') || is(base.children[k - 1], 'strut')) return;
+    if (base.children[k].textContent.includes('⇒')) newGroup(); else part = open('eqpart', group);
+    moveTail(base, k);
+  });
+  groups.forEach(g => root.appendChild(g));
+  return tpl.innerHTML;
+}
+
+/* Teksti sisse kirjutatud $...$ ja $$...$$ muudetakse valemiteks. Ülejäänud on HTML.
+   Tühi rida tähendab uut lõiku. Piktogramme (emoji) liideses ei kuvata.
+   big = true: murrud täissuuruses (vastusevariandid, kus valem on omaette real). */
+function md(s, big) {
   if (s == null) return '';
-  s = String(s);
-  s = s.replace(/\$\$([\s\S]+?)\$\$/g, (m, t) => renderTex(t, true));
-  s = s.replace(/\$([^$\n]+?)\$/g, (m, t) => renderTex(t, false));
-  return s;
+  return String(s)
+    .replace(/[\u{1F300}-\u{1FAFF}]\uFE0F?\s*/gu, '')
+    .replace(/\n[ \t]*\n/g, '<span class="pgap"></span>')
+    .replace(MD, (m, block, inline, punct, space, digit) => {
+      if (block != null) return renderTex(block, true);
+      if (inline != null) return glue(renderTex((big ? '\\displaystyle ' : '') + inline, false), punct) + (space ? '&nbsp;' : '');
+      return digit ? digit + '&nbsp;' : m;
+    });
+}
+/* Üks läbikäik: $$valem$$ | $valem$ koos kirjavahemärgiga | HTML-silt (jääb puutumata) | arv ja ühik.
+   Arvu ja ühiku vahele tuleb sidumistühik, et „13 m/s²“ ei jaguneks kahele reale. */
+const UNIT = String.raw`(?=(?:°C|[pnµmkMG]?(?:m|s|g|N|J|W|V|A|C|F|Pa|Hz|Ω|L)|K|t|h|min|atm|mol|rad|%)(?![\p{L}]))`;
+const MD = new RegExp(String.raw`\$\$([\s\S]+?)\$\$|\$([^$]+?)\$(?:([.,;:!?)]+)|( )` + UNIT + String.raw`)?|<[^>]*>|(\d) ` + UNIT, 'gu');
+
+/* Valemi järel olev kirjavahemärk ei tohi üksi järgmisele reale sattuda. */
+function glue(html, punct) {
+  if (!punct) return html;
+  const i = html.lastIndexOf('<span class="base">');
+  const tail = '</span></span>'; // .katex-html ja .katex lõpp
+  if (i < 0 || !html.endsWith(tail)) return html + punct;
+  return html.slice(0, i) + '<span class="nobr">' + html.slice(i, -tail.length) + '<span class="punct">' + punct + '</span></span>' + tail;
+}
+
+/* Valemiga nupu nimi ekraanilugejale: brauser ei anna ainult valemist koosnevale nupule nime. */
+const TEX_WORDS = { cdot: '·', approx: '≈', neq: '≠', le: '≤', ge: '≥', leq: '≤', geq: '≥', gg: '≫', sim: '~', pm: '±', to: '→', Rightarrow: '⇒', infty: '∞', int: '∫', sum: '∑', circ: '°', ldots: '…', dots: '…',
+  alpha: 'α', beta: 'β', gamma: 'γ', varepsilon: 'ε', eta: 'η', mu: 'µ', nu: 'ν', pi: 'π', rho: 'ρ', sigma: 'σ', tau: 'τ', upsilon: 'υ', varphi: 'φ', omega: 'ω', Delta: 'Δ', Omega: 'Ω' };
+function plain(s) {
+  return String(s).replace(/<[^>]*>/g, ' ').replace(/\$+([^$]+)\$+/g, (m, t) => {
+    t = t.replace(/(\d)\.(\d)/g, '$1,$2').replace(/\\(?:text|vec|dot|ddot|mathrm)\s*\{([^{}]*)\}/g, '$1').replace(/\\(?:left|right|vec|dot|ddot|displaystyle)(?![a-z])/g, '');
+    for (let i = 0, prev; i < 6 && prev !== t; i++) {
+      prev = t;
+      t = t.replace(/([_^])\{([^{}]*)\}/g, '$1($2)').replace(/\\[dt]?frac\{([^{}]*)\}\{([^{}]*)\}/g, '($1)/($2)').replace(/\\sqrt\s*(?:\{([^{}]*)\}|(\w))/g, (x, a, b) => '√(' + (a || b) + ')');
+    }
+    return t.replace(/\\([a-zA-Z]+)/g, (x, w) => TEX_WORDS[w] || (' ' + w + ' ')).replace(/\\[ ,;!]/g, ' ').replace(/[\\{}]/g, '');
+  }).replace(/\s+/g, ' ').trim();
+}
+
+/* Vektorid ja tähised väljaspool TeX-i: 'v_z' ja 'F_Q' kuvatakse alaindeksiga. */
+const SUB = /_([A-Za-zõäöüšž0-9]+)/g;
+function subHtml(t) { return String(t).replace(SUB, '<sub>$1</sub>'); }
+function subSvg(t) {
+  // dy töötab igas brauseris, baseline-shift mitte
+  return String(t).replace(/_(?:\{([^}]+)\}|([A-Za-zõäöüšž0-9]+))/g, (m, a, b) =>
+    `<tspan dy=".3em" font-size="75%">${a || b}</tspan><tspan dy="-.225em">\u200b</tspan>`);
+}
+function fixSvgSubs(root) {
+  root.querySelectorAll('svg text').forEach(t => {
+    if (!t.children.length && t.textContent.includes('_')) t.innerHTML = subSvg(escHtml(t.textContent));
+  });
+}
+
+/* Väikesed joonikoonid nuppude jaoks */
+function icon(name) {
+  const d = {
+    menu: 'M3 5h14M3 10h14M3 15h14', close: 'M5 5l10 10M15 5L5 15', check: 'M4 10.5l4 4 8-9', cross: 'M5.5 5.5l9 9M14.5 5.5l-9 9',
+    up: 'M5 12l5-5 5 5', down: 'M5 8l5 5 5-5', play: 'M6 4l10 6-10 6z', pause: 'M7 4v12M13 4v12'
+  }[name];
+  return `<svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="${d}"/></svg>`;
 }
 
 /* ---------- Arvude lugemine ---------- */

@@ -5,63 +5,68 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Füüsika KT kordamine</title>
 <meta name="description" content="Interaktiivne harjutusleht füüsika kontrolltöödeks ja eksamiks: ülesanded sammhaaval ja kõik eksami teooriaküsimused.">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<meta name="theme-color" content="#020d2f">
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
 <link rel="stylesheet" href="css/style.css">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f4e79'/%3E%3Cpath d='M6 24 L26 8' stroke='white' stroke-width='3'/%3E%3Cpath d='M26 8 l-7 1 l6 6z' fill='white'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%23032c7d'/%3E%3Cpath d='M7 25L22 10' stroke='white' stroke-width='3'/%3E%3Cpath d='M26 6l-3 10-7-7z' fill='white'/%3E%3C/svg%3E">
 </head>
 <body>
-<header class="topbar">
-  <button class="iconbtn only-mobile" id="btnList" aria-label="Ülesannete nimekiri">☰</button>
-  <div class="brand">
+<a class="skip" href="#main" onclick="event.preventDefault();document.getElementById('main').focus()">Liigu sisu juurde</a>
+<header class="topbar on-dark">
+  <button type="button" class="iconbtn only-mobile" id="btnList" aria-label="Ülesannete nimekiri" aria-controls="sidebar" aria-expanded="false"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14"/></svg></button>
+  <a class="brand" href="#" aria-label="Füüsika KT kordamine, avaleht">
+    <svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><path class="shaft" d="M3 21L16.5 7.5"/><path d="M21 3l-3 9.5-6.5-6.5z"/></svg>
     <span class="brand-title">Füüsika KT kordamine</span>
-    <span class="brand-sub">Füüs. ül. kogu I · mehaanika</span>
-  </div>
-  <div class="ktswitch" id="ktSwitch" role="group" aria-label="Kontrolltöö"></div>
-  <div class="stats" id="stats"></div>
-  <button class="btn ghost" id="btnFormulas">Valemid</button>
+  </a>
+  <nav class="ktswitch" id="ktSwitch" aria-label="Kontrolltöö või eksam"></nav>
+  <div class="stats" data-stats></div>
+  <button type="button" class="btn" id="btnFormulas">Valemid</button>
 </header>
 
 <div class="layout">
-  <aside class="sidebar" id="sidebar">
-    <div class="side-section">
-      <div class="side-label">Teemad</div>
-      <div class="chips" id="fBlocks"></div>
+  <aside class="sidebar" id="sidebar" aria-label="Ülesannete nimekiri">
+    <div class="side-head only-mobile">
+      <strong>Ülesannete nimekiri</strong>
+      <button type="button" class="iconbtn" id="btnCloseList" aria-label="Sulge"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15"/></svg></button>
     </div>
-    <div class="side-section">
-      <div class="side-label">Ülesande tüüp</div>
-      <div class="chips" id="fKinds"></div>
+    <div class="filters">
+      <fieldset class="filter" id="filterKinds">
+        <legend>Ülesande tüüp</legend>
+        <div class="fopts" id="fKinds"></div>
+      </fieldset>
+      <fieldset class="filter">
+        <legend>Näita</legend>
+        <div class="fopts" id="fStatus"></div>
+      </fieldset>
     </div>
-    <div class="side-section">
-      <div class="side-label">Näita</div>
-      <div class="chips" id="fStatus"></div>
+    <label class="fopt switch"><input type="checkbox" id="fRandom" checked><span>Juhuslik järjekord</span></label>
+    <div class="listhead">
+      <h2 id="listLabel">Ülesanded</h2>
+      <button type="button" class="linkbtn" id="btnAllBlocks" hidden>Kõik teemad</button>
     </div>
-    <div class="side-section row">
-      <label class="switch"><input type="checkbox" id="fRandom" checked> <span>Juhuslik järjekord</span></label>
-    </div>
-    <div class="side-section">
-      <div class="side-label" id="listLabel">Ülesanded</div>
-      <ol class="plist" id="plist"></ol>
-    </div>
-    <div class="side-section small muted">
-      <button class="linkbtn" id="btnReset">Kustuta kõik tulemused</button>
-    </div>
+    <ul class="key" aria-hidden="true">
+      <li><i class="ok"></i><span id="keyOk"></span></li><li><i class="part"></i><span id="keyPart"></span></li><li><i class="started"></i><span id="keyStarted"></span></li>
+    </ul>
+    <div id="plist"></div>
+    <button type="button" class="linkbtn reset" id="btnReset">Kustuta kõik tulemused</button>
   </aside>
+  <div class="scrim" id="scrim"></div>
 
-  <main class="main" id="main"></main>
+  <main class="main" id="main" tabindex="-1"></main>
 </div>
 
-<div class="drawer" id="drawer" hidden>
+<dialog class="drawer" id="drawer" aria-labelledby="drawerTitle">
   <div class="drawer-panel">
     <div class="drawer-head">
-      <strong>Valemid (konspektist)</strong>
-      <button class="iconbtn" id="btnCloseDrawer" aria-label="Sulge">✕</button>
+      <h2 id="drawerTitle">Valemid (konspektist)</h2>
+      <button type="button" class="iconbtn" id="btnCloseDrawer" aria-label="Sulge"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15"/></svg></button>
     </div>
-    <div class="drawer-tabs" id="drawerTabs"></div>
-    <div class="drawer-body" id="drawerBody"></div>
+    <label class="drawer-topic"><span>Teema</span><select id="drawerTopic"></select></label>
+    <div class="drawer-body" id="drawerBody" tabindex="0"></div>
   </div>
-</div>
+</dialog>
 
-<script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+<script src="vendor/katex/katex.min.js"></script>
 <script src="js/core.js"></script>
 <script src="js/data/b1.js"></script>
 <script src="js/data/b2.js"></script>

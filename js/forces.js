@@ -84,7 +84,7 @@
     wrap.className = 'fsvgwrap';
     container.appendChild(wrap);
 
-    const svg = el('svg', { viewBox: `0 0 ${scene.w} ${scene.h}`, class: 'fsvg', role: 'img' });
+    const svg = el('svg', { viewBox: `0 0 ${scene.w} ${scene.h}`, class: 'fsvg', role: 'group', 'aria-label': 'Joonis' });
     wrap.appendChild(svg);
     const defs = el('defs', {}, svg);
     const mk = el('marker', { id: id + 'ah', viewBox: '0 0 10 10', refX: '8', refY: '5', markerWidth: '7', markerHeight: '7', orient: 'auto-start-reverse' }, defs);
@@ -112,13 +112,13 @@
     function drawBodies() {
       gbodies.innerHTML = '';
       bodies.forEach(b => {
-        const g = el('g', { class: 'fbody' + (selected === b.id ? ' sel' : ''), transform: `translate(${b.x},${b.y}) rotate(${-(b.rot || 0)})`, tabindex: '0' }, gbodies);
+        const g = el('g', { class: 'fbody' + (selected === b.id ? ' sel' : ''), transform: `translate(${b.x},${b.y}) rotate(${-(b.rot || 0)})`, tabindex: '0', role: 'button', 'aria-pressed': String(selected === b.id), 'aria-label': 'Keha ' + (b.label || b.id) }, gbodies);
         if (b.shape === 'circle') el('circle', { cx: 0, cy: 0, r: b.w / 2 }, g);
         else el('rect', { x: -b.w / 2, y: -b.h / 2, width: b.w, height: b.h, rx: 3 }, g);
         const t = el('text', { x: 0, y: 5, 'text-anchor': 'middle', transform: `rotate(${b.rot || 0})` }, g);
         t.textContent = b.label || b.id;
         g.addEventListener('click', () => { if (locked) return; selected = b.id; drawBodies(); drawPalette(); });
-        g.addEventListener('keydown', e => { if (e.key === 'Enter') { selected = b.id; drawBodies(); drawPalette(); } });
+        g.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && !locked) { e.preventDefault(); selected = b.id; drawBodies(); drawPalette(); gbodies.children[bodies.indexOf(b)].focus(); } });
       });
     }
 
@@ -142,7 +142,7 @@
         const lx = x2 + 13 * Math.cos(a) + (Math.abs(Math.cos(a)) < 0.3 ? 12 : 0);
         const ly = y2 - 13 * Math.sin(a) + 5;
         const tx = el('text', { x: lx, y: ly, 'text-anchor': 'middle', class: 'flabel' }, g);
-        tx.textContent = VEC[it.key] ? VEC[it.key].l : it.key;
+        tx.innerHTML = subSvg(sym(it.key));
         const h = el('circle', { cx: x2, cy: y2, r: 13, class: 'fhandle' }, g);
         h.addEventListener('pointerdown', e => startDrag(e, idx, ox, oy));
       });
@@ -193,7 +193,8 @@
         const btn = document.createElement('button');
         btn.className = 'chip';
         btn.type = 'button';
-        btn.textContent = '+ ' + (VEC[k] ? VEC[k].l : k);
+        btn.innerHTML = '+ ' + subHtml(sym(k));
+        btn.setAttribute('aria-label', '+ ' + sym(k).replace('_', '') + ', ' + nm(k));
         btn.dataset.k = k;
         btn.title = VEC[k] ? VEC[k].name : k;
         btn.disabled = !selected || locked;
@@ -217,17 +218,19 @@
         const name = document.createElement('span');
         name.className = 'fname';
         const b = bodyById(it.body);
-        name.textContent = (VEC[it.key] ? VEC[it.key].l : it.key) + (bodies.length > 1 ? ` (${b.label || b.id})` : '');
+        name.innerHTML = subHtml(sym(it.key)) + (bodies.length > 1 ? ` (${b.label || b.id})` : '');
         row.appendChild(name);
         const sel = document.createElement('select');
         sel.disabled = locked;
+        sel.setAttribute('aria-label', 'Suund: ' + nm(it.key));
         sel.innerHTML = '<option value="">vali suund…</option>' + dirs.map(d => `<option value="${d.k}" ${it.dir === d.k ? 'selected' : ''}>${d.l}</option>`).join('');
         sel.addEventListener('change', () => { it.dir = sel.value || null; it.state = ''; drawArrows(); changed(); });
         row.appendChild(sel);
         const del = document.createElement('button');
         del.type = 'button';
         del.className = 'iconbtn small';
-        del.textContent = '✕';
+        del.innerHTML = icon('close');
+        del.setAttribute('aria-label', 'Eemalda ' + nm(it.key));
         del.title = 'Eemalda';
         del.disabled = locked;
         del.addEventListener('click', () => { items.splice(idx, 1); drawList(); drawArrows(); changed(); });
@@ -239,6 +242,7 @@
     function changed() { if (onChange) onChange(); }
 
     function nm(k) { return VEC[k] ? VEC[k].name : k; }
+    function sym(k) { return VEC[k] ? VEC[k].l : k; }
 
     function check() {
       const msgs = [];
@@ -250,20 +254,20 @@
         const tag = it.body + '.' + it.key;
         const b = bodyById(it.body);
         const bl = bodies.length > 1 ? ` kehale ${b.label || b.id}` : '';
-        if (seen[tag]) { ok = false; it.state = 'bad'; msgs.push(`Jõud ${nm(it.key)} on${bl} lisatud mitu korda.`); return; }
+        if (seen[tag]) { ok = false; it.state = 'bad'; msgs.push(`Jõud ${subHtml(nm(it.key))} on${bl} lisatud mitu korda.`); return; }
         seen[tag] = true;
         if (exp === undefined) {
           ok = false; it.state = 'bad';
           const w = (scene.why && (scene.why[tag] || scene.why[it.key])) || '';
-          msgs.push(`Sellist jõudu (${nm(it.key)}) siin${bl} ei mõju. ${w}`);
+          msgs.push(`Sellist jõudu (${subHtml(nm(it.key))}) siin${bl} ei mõju. ${w}`);
           return;
         }
-        if (!it.dir) { ok = false; it.state = 'bad'; msgs.push(`Vali suund: ${nm(it.key)}.`); return; }
+        if (!it.dir) { ok = false; it.state = 'bad'; msgs.push(`Vali suund: ${subHtml(nm(it.key))}.`); return; }
         const okDirs = Array.isArray(exp) ? exp : [exp];
         if (!okDirs.includes(it.dir)) {
           ok = false; it.state = 'bad';
           const w = (scene.dirWhy && (scene.dirWhy[tag] || scene.dirWhy[it.key])) || '';
-          msgs.push(`Jõu ${nm(it.key)} suund on vale. ${w}`);
+          msgs.push(`Jõu ${subHtml(nm(it.key))} suund on vale. ${w}`);
           return;
         }
         it.state = 'good';
@@ -275,7 +279,7 @@
       if (missing.length) {
         ok = false;
         if (missing.length <= 2) {
-          missing.forEach(([bid, k]) => { const b = bodyById(bid); msgs.push(`Puudu: ${nm(k)}` + (bodies.length > 1 ? ` (keha ${b.label || b.id})` : '') + '.'); });
+          missing.forEach(([bid, k]) => { const b = bodyById(bid); msgs.push(`Puudu: ${subHtml(nm(k))}` + (bodies.length > 1 ? ` (keha ${b.label || b.id})` : '') + '.'); });
         } else if (bodies.length > 1) {
           const per = {};
           missing.forEach(([bid]) => { per[bid] = (per[bid] || 0) + 1; });

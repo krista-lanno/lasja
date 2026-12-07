@@ -19,15 +19,17 @@ Igas KT ülesandes:
 - sammud: valemi valik, avaldamine, vahetulemused, lõppvastus koos ühikuga, jõudude või väljavektorite joonestamine, järjestamine;
 - igal sammul vihje, „Näita vastust“ ja selgitus; täielik lahenduskäik eraldi nupust;
 - arvude kontroll umbes 3% täpsusega ja vihjed levinud vigade kohta (märk, suurusjärk, ühik, ümardamine);
-- KT2-s 🎬 visuaalsed selgitused: liikuvad molekulid ja rõhk, p-V diagramm koos kolviga, vabadusastmed, Coulombi jõud, väljajooned lohistatava proovilaenguga, potentsiaali värvikaart, laetud kuulikesed niitide otsas (õhus ja õlis), kiirenev elektron kondensaatoris, dielektrik, lähenevad prootonid, voolu liikumine skeemides, kasuliku võimsuse kõver.
+- KT2-s visuaalsed selgitused: liikuvad molekulid ja rõhk, p-V diagramm koos kolviga, vabadusastmed, Coulombi jõud, väljajooned lohistatava proovilaenguga, potentsiaali värvikaart, laetud kuulikesed niitide otsas (õhus ja õlis), kiirenev elektron kondensaatoris, dielektrik, lähenevad prootonid, voolu liikumine skeemides, kasuliku võimsuse kõver.
 
-Filtrid teema, tüübi (tunnis / kodus / sarnane) ja oleku järgi, juhuslik järjekord. Edusammud salvestatakse brauseri `localStorage`-isse. Valemite sahtlis on konspekti valemid teemade kaupa ning eraldi matemaatika abivalemid (täisnurkne kolmnurk, logaritm, ruutvõrrand), mida loetakse jooniselt ja mis ei ole füüsika valemid.
+Filtrid teema, tüübi (tunnis / kodus / sarnane) ja oleku järgi, juhuslik järjekord. Avalehel teema peale vajutades harjutad ainult seda teemat. Edusammud salvestatakse brauseri `localStorage`-isse. Valemite sahtlis on konspekti valemid teemade kaupa ning eraldi matemaatika abivalemid (täisnurkne kolmnurk, logaritm, ruutvõrrand), mida loetakse jooniselt ja mis ei ole füüsika valemid.
 
 ## Failid
 
 ```
 index.html
-css/style.css
+css/style.css      kujundussüsteem: värvid, kirjad ja vahed on muutujatena faili alguses
+fonts/             kirjatüübid (Source Serif 4 ja Source Sans 3 alamhulk, litsentsid kaustas)
+vendor/katex/      KaTeX 0.16.9
 js/core.js         abifunktsioonid (valemid, arvude lugemine, ühikud, joonised), teemad ja KT-d
 js/viz.js          animatsioonid ja visuaalsed selgitused (Viz), skeemide joonistamine (CK)
 js/forces.js       jõudude ja vektorite joonestamise komponent
@@ -42,7 +44,9 @@ js/exam/a1...a6.js    eksami vastused (funktsioon A, vt js/core.js)
 js/exam/fig.js        eksami joonised
 ```
 
-Valemid kuvatakse KaTeX-iga (laaditakse jsDelivr CDN-ist).
+Valemid kuvatakse KaTeX-iga, mis on repos kaasas, nii et leht töötab ka ilma internetita.
+
+Valemite kirjutamine: tekstis `$...$`, eraldi real `$$...$$`, kümnendmurrud punktiga (kuvatakse komaga). Kogu kuvamine käib läbi funktsiooni `md()` failis `js/core.js`. Tühi rida lahenduskäigus on uus lõik. Kui valem on vigane, näeb brauseri konsoolis teadet „Valemit ei saanud kuvada“.
 
 ## Avaldamine GitHub Pagesis
 

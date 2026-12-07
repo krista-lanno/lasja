@@ -3,6 +3,7 @@
 
   const STORE_KEY = 'fkt-progress-v1';
   const FILTER_KEY = 'fkt-filters-v2';
+  const NOTE_KEY = 'fkt-exam-notes-v1';
   const $ = s => document.querySelector(s);
 
   /* ---------- Salvestus ---------- */
@@ -13,6 +14,7 @@
     try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) { /* privaatne aken vms */ }
   }
 
+  const notes = load(NOTE_KEY, {}); // eksamiküsimuste enda kirjutatud vastused
   let progress = load(STORE_KEY, {});
   // progress[id] = {done, steps: {i: {first: bool, tries: n, revealed: bool, done: bool}}, sol: bool, mistakes: n}
   function pr(id) {
@@ -34,6 +36,8 @@
   const ALL = window.PROBLEMS;
   const byId = {};
   ALL.forEach(p => { byId[p.uid] = p; });
+  const isExam = () => filters.kt === 3;
+  const blockName = k => +k < 16 ? k + '. ' + BLOCKS[k] : BLOCKS[k] + ' (' + ((EXAM_LAST[k - 1] || 0) + 1) + '–' + EXAM_LAST[k] + ')';
   const ktBlocks = () => KTS[filters.kt].blocks;
   const inKt = () => ALL.filter(p => p.kt === filters.kt);
 
@@ -43,7 +47,7 @@
     return ALL.filter(p => {
       if (p.kt !== filters.kt) return false;
       if (!filters.blocks.includes(p.b)) return false;
-      if (!filters.kinds.includes(p.k)) return false;
+      if (p.kt !== 3 && !filters.kinds.includes(p.k)) return false;
       const s = progress[p.uid];
       if (filters.status === 'todo' && s && s.done) return false;
       if (filters.status === 'wrong' && !(s && s.mistakes > 0)) return false;
@@ -87,6 +91,11 @@
 
   function renderStats() {
     const s = computeStats(inKt());
+    if (isExam()) {
+      const rep = inKt().filter(p => progress[p.uid] && progress[p.uid].mistakes > 0).length;
+      $('#stats').innerHTML = `<span class="stat"><b>${s.done}</b>/${s.total} vastatud</span><span class="stat"><b>${rep}</b> vaja korrata</span>`;
+      return;
+    }
     $('#stats').innerHTML =
       `<span class="stat"><b>${s.done}</b>/${s.total} lahendatud</span>` +
       `<span class="stat">${s.pct === null ? '–' : s.pct + '%'} samme esimesel katsel õigesti</span>`;
@@ -108,17 +117,19 @@
     const fb = $('#fBlocks'); fb.innerHTML = '';
     ktBlocks().forEach(k => {
       const n = +k;
-      fb.appendChild(chip(n + '. ' + BLOCKS[k], filters.blocks.includes(n), () => {
+      fb.appendChild(chip(blockName(k), filters.blocks.includes(n), () => {
         toggle(filters.blocks, n); onFilter();
       }));
     });
     const fk = $('#fKinds'); fk.innerHTML = '';
+    fk.parentElement.hidden = isExam();
+    $('#btnFormulas').hidden = isExam();
     Object.keys(KINDS).forEach(k => {
       fk.appendChild(chip(KINDS[k], filters.kinds.includes(k), () => { toggle(filters.kinds, k); onFilter(); },
         k === 'S' ? 'Kogust leitud sarnased ülesanded (lisaharjutus)' : k === 'V' ? 'Kontrolltöö variantide ülesanded' : ''));
     });
     const fs = $('#fStatus'); fs.innerHTML = '';
-    [['all', 'Kõik'], ['todo', 'Lahendamata'], ['wrong', 'Kus eksisin']].forEach(([k, l]) => {
+    (isExam() ? [['all', 'Kõik'], ['todo', 'Vastamata'], ['wrong', 'Vaja korrata']] : [['all', 'Kõik'], ['todo', 'Lahendamata'], ['wrong', 'Kus eksisin']]).forEach(([k, l]) => {
       fs.appendChild(chip(l, filters.status === k, () => { filters.status = k; onFilter(); }));
     });
     $('#fRandom').checked = filters.random;
@@ -155,22 +166,23 @@
   function renderList() {
     const ol = $('#plist'); ol.innerHTML = '';
     const list = filtered();
-    $('#listLabel').textContent = `Ülesanded (${list.length})`;
+    $('#listLabel').textContent = `${isExam() ? 'Küsimused' : 'Ülesanded'} (${list.length})`;
     let lastB = null;
     list.forEach(p => {
       if (p.b !== lastB) {
         lastB = p.b;
         const h = document.createElement('li');
         h.className = 'plist-head';
-        h.textContent = p.b + '. ' + BLOCKS[p.b];
+        h.textContent = blockName(p.b);
         ol.appendChild(h);
       }
       const li = document.createElement('li');
       const s = progress[p.uid];
       const st = s && s.done ? (s.mistakes ? 'part' : 'ok') : (s && Object.keys(s.steps).length ? 'started' : '');
       li.innerHTML = `<button type="button" class="pitem ${p.uid === currentId ? 'cur' : ''}">
-        <span class="dot ${st}"></span><span class="pnr">${p.short || p.id}</span>
-        <span class="pk k${p.k}">${KINDS[p.k]}</span></button>`;
+        <span class="dot ${st}"></span>` + (p.kt === 3
+          ? `<span class="pnr ex">${p.id}</span><span class="pq">${p.text}</span></button>`
+          : `<span class="pnr">${p.short || p.id}</span><span class="pk k${p.k}">${KINDS[p.k]}</span></button>`);
       li.firstChild.addEventListener('click', () => { openProblem(p.uid); closeSidebar(); });
       ol.appendChild(li);
     });
@@ -185,25 +197,32 @@
       const list = ALL.filter(p => p.b === +k);
       const s = computeStats(list);
       const pct = list.length ? Math.round(100 * s.done / list.length) : 0;
-      return `<div class="trow"><span>${k}. ${BLOCKS[k]}</span>
+      return `<div class="trow"><span>${blockName(k)}</span>
         <span class="bar"><span style="width:${pct}%"></span></span><span class="small muted">${s.done}/${list.length}</span></div>`;
     }).join('');
-    const intro = kt === 1
+    const intro = kt === 3
+      ? `<p>Kõik 225 eksami kordamisküsimust. Vasta enne ise (paberil või vastuse kastis) ja võrdle siis konspekti järgi kirjutatud vastusega. Iga vastuse all on kirjas, kust konspektist see pärit on.</p>`
+      : kt === 1
       ? `<p>Siin on kõik tunnis ja kodus lahendatud ülesanded kogust „Füüs. ül. kogu I“ ning lisaks samast kogust leitud sarnased ülesanded.
       Iga ülesanne on jaotatud sammudeks: vali valem, avalda suurus, arvuta vahetulemus, joonesta jõud. Vihje saad igal sammul, terve lahendus avaneb alles siis, kui ise küsid.</p>`
       : `<p>Teine kontrolltöö: ideaalne gaas ja termodünaamika (kogu I, nädal 8), elektrostaatika ja alalisvool (kogu II). Kõik tunnis ja kodus lahendatud ülesanded ning kogust leitud sarnased ülesanded.
       Iga ülesanne on sammudeks jaotatud. Paljudes ülesannetes on 🎬 visuaalne selgitus: liikuvad molekulid, väljajooned, voolav vool skeemis. Neid saab liigutada ja peatada.</p>
       <div class="homeviz">${window.HOMEVIZ || ''}</div>`;
     main.innerHTML = `<section class="card home">
-      <h1>${KTS[kt].short} kordamine: ${KTS[kt].name.toLowerCase()}</h1>
+      <h1>${kt === 3 ? 'Eksami kordamine' : KTS[kt].short + ' kordamine'}: ${KTS[kt].name.toLowerCase()}</h1>
       ${intro}
-      <ul class="howto">
+      ${kt === 3 ? `<ul class="howto">
+        <li><b>Vihje</b> näitab, mis osad peavad vastuses olema, ja avab edasi tuletuskäiku ühe sammu kaupa.</li>
+        <li>Tuletustega küsimustes saad segamini sammud ise õigesse järjekorda panna.</li>
+        <li>Lõpus hinda ennast. Küsimused, mida ei teadnud, tulevad ringiga tagasi, filtriga „Vaja korrata“ saad vaadata ainult neid ja osaliselt teatud küsimusi.</li>
+        <li>Vastused ja sinu kirjutatud tekst jäävad selle brauseri mällu.</li>
+      </ul>` : `<ul class="howto">
         <li>Arvu võid kirjutada komaga või punktiga, astmega kujul <code>4,2e5</code> või <code>4,2*10^5</code>. Võid ka arvutuse sisse kirjutada, nt <code>2*9,8*3</code>.</li>
         <li>Vastust aktsepteeritakse umbes 3% täpsusega, seega ümardamine ja g = 9,8 või 9,81 ei lähe arvesse.</li>
         <li>Tulemused jäävad selle brauseri mällu.</li>
-      </ul>
+      </ul>`}
       <div class="topics">${rows}</div>
-      <div class="actions"><button class="btn primary" id="btnStart">Alusta (${filtered().length} ülesannet)</button></div>
+      <div class="actions"><button class="btn primary" id="btnStart">Alusta (${filtered().length} ${kt === 3 ? 'küsimust' : 'ülesannet'})</button></div>
     </section>`;
     $('#btnStart').addEventListener('click', () => { rebuildQueue(); const id = nextId() || queue[0]; if (id) openProblem(id); });
     if (window.Viz) Viz.mount(main);
@@ -219,6 +238,7 @@
     if (p.kt !== filters.kt) { filters.kt = p.kt; save(FILTER_KEY, filters); renderFilters(); renderStats(); }
     currentId = id;
     if (!queue.includes(id)) rebuildQueue();
+    if (p.kt === 3) { openExam(p); return; }
     view = { p, stepIdx: 0, solArmed: false, anyTry: false };
     const main = $('#main');
     const s = progress[id];
@@ -252,6 +272,115 @@
     renderList();
     window.scrollTo({ top: 0 });
     main.focus && main.focus();
+  }
+
+  /* ---------- Eksamiküsimus ---------- */
+  function partHtml([t, body]) {
+    const inner = Array.isArray(body)
+      ? '<ol class="exder">' + body.map(x => `<li>${md(x)}</li>`).join('') + '</ol>'
+      : md(body);
+    return `<section class="expart"><h4>${md(t)}</h4><div>${inner}</div></section>`;
+  }
+
+  function openExam(p) {
+    const main = $('#main');
+    const s = progress[p.uid];
+    const ders = p.parts.filter(x => Array.isArray(x[1]) && x[1].length > 2);
+    const badge = !s || !s.grade ? '' : `<span class="badge ${s.grade}">${{ ok: 'viimati teadsid', part: 'viimati osaliselt', no: 'viimati ei teadnud' }[s.grade]}</span>`;
+    view = { p };
+    main.innerHTML = `<article class="card pcard">
+      <div class="phead"><span class="pnum">Küsimus ${p.id}</span><span class="tag">${BLOCKS[p.b]}</span>${badge}</div>
+      <div class="ptext">${md(p.text)}</div>
+      <label class="exlab" for="exNote">Sinu vastus (või kirjuta paberile)</label>
+      <textarea class="exnote" id="exNote" rows="4" placeholder="Definitsioonid, valemid, mida joonisel näidata…"></textarea>
+      <div class="exhint" id="exHint" hidden></div>
+      <div id="exOrder"></div>
+      <div class="sbtns" id="exBtns">
+        <button class="btn primary" id="exShow">Näita vastust</button>
+        ${p.miss === 'full' ? '' : '<button class="btn ghost" id="exHintBtn">Vihje</button>'}
+        ${ders.length ? '<button class="btn ghost" id="exOrdBtn">Järjesta tuletuskäik</button>' : ''}
+        <button class="btn ghost" id="exSkip">Jäta vahele →</button>
+      </div>
+      <div id="exAns" hidden></div>
+    </article>`;
+    const note = $('#exNote');
+    note.value = notes[p.id] || '';
+    note.addEventListener('input', () => {
+      if (note.value.trim()) notes[p.id] = note.value; else delete notes[p.id];
+      save(NOTE_KEY, notes);
+    });
+    const go = () => { const n = nextId(); if (n) openProblem(n); };
+    $('#exSkip').addEventListener('click', go);
+
+    // Vihje: esmalt vastuse osad, siis tuletuskäik sammhaaval
+    const hb = $('#exHintBtn');
+    if (hb) {
+      const queueH = [];
+      ders.forEach(([t, st]) => st.slice(0, -1).forEach((x, i) => queueH.push(`<p><b>${md(t)}, ${i + 1}. samm.</b> ${md(x)}</p>`)));
+      let opened = false;
+      hb.addEventListener('click', () => {
+        const box = $('#exHint');
+        if (!opened) {
+          opened = true;
+          box.hidden = false;
+          box.innerHTML = '💡 Vastuses peab olema: <ul>' + p.parts.map(x => `<li>${md(x[0])}</li>`).join('') + (p.fig ? '<li>joonis</li>' : '') + '</ul>';
+        } else box.insertAdjacentHTML('beforeend', queueH.shift());
+        if (queueH.length) hb.textContent = 'Vihje: järgmine samm'; else hb.disabled = true;
+      });
+    }
+
+    const ob = $('#exOrdBtn');
+    if (ob) ob.addEventListener('click', () => {
+      ob.disabled = true;
+      ders.forEach(([t, st]) => {
+        const card = document.createElement('section');
+        card.className = 'step';
+        card.innerHTML = `<div class="sq">${md(t)}: pane sammud õigesse järjekorda</div><div class="sbody"></div>
+          <div class="sbtns"><button class="btn primary sm">Kontrolli</button></div><div class="sfb" aria-live="polite"></div>`;
+        $('#exOrder').appendChild(card);
+        const ctl = STEP.order.render(card.querySelector('.sbody'), { items: st });
+        const cb = card.querySelector('.sbtns button'), fb = card.querySelector('.sfb');
+        cb.addEventListener('click', () => {
+          const r = ctl.check();
+          fb.className = 'sfb ' + (r.ok ? 'good' : 'bad');
+          fb.innerHTML = r.ok ? '<b>Õige!</b>' : r.msg;
+          if (r.ok) { ctl.lock(); cb.disabled = true; card.classList.add('done'); }
+        });
+      });
+    });
+
+    $('#exShow').addEventListener('click', () => {
+      $('#exBtns').hidden = true;
+      $('#exHint').hidden = true;
+      const a = $('#exAns');
+      a.hidden = false;
+      const missTxt = {
+        full: 'Kursuse konspektides seda teemat ei ole, seepärast näidisvastust siin pole. Kirjuta vastus loengu järgi ülal olevasse kasti, see jääb brauseri mällu alles.',
+        part: 'Konspektis on selle küsimuse kohta ainult osa vastusest.'
+      }[p.miss];
+      a.innerHTML = `${missTxt ? `<div class="note miss">${missTxt}</div>` : ''}
+        ${p.parts.map(partHtml).join('')}
+        ${p.fig ? `<div class="exfig">${p.fig}</div>` : ''}
+        ${p.note ? `<div class="note">${md(p.note)}</div>` : ''}
+        ${p.src ? `<div class="exsrc">Allikas: ${p.src}</div>` : ''}
+        <div class="exgrade"><b>Kuidas läks?</b>
+          <button class="btn gno" data-g="no">Ei teadnud</button>
+          <button class="btn gpart" data-g="part">Osaliselt</button>
+          <button class="btn gok" data-g="ok">Teadsin</button></div>`;
+      a.querySelectorAll('[data-g]').forEach(b => b.addEventListener('click', () => {
+        const g = b.dataset.g, r = pr(p.uid);
+        r.grade = g;
+        r.done = g !== 'no';
+        r.mistakes = g === 'ok' ? 0 : 1;
+        r.steps = { 0: { tries: 1, first: g === 'ok', revealed: false, done: true } };
+        r.when = Date.now();
+        persist();
+        go();
+      }));
+      a.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+    renderList();
+    window.scrollTo({ top: 0 });
   }
 
   function onSolution() {

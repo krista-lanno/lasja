@@ -1,17 +1,20 @@
 # Füüsika KT kordamine
 
-Interaktiivne harjutusleht füüsika kontrolltöödeks (TalTech, Loodusteaduse alused).
+Interaktiivne harjutusleht füüsika kontrolltöödeks ja eksamiks (TalTech, Loodusteaduse alused).
 Töötab GitHub Pagesis, serverit ega andmebaasi pole vaja.
 
 ## Sisu
 
-Ülaribal saab valida kontrolltöö:
+Ülaribal saab valida kontrolltöö või eksami:
 
 - **KT1 · Mehaanika** (Füüs. ül. kogu I): 75 tunnis ja kodus lahendatud ülesannet ning 48 sarnast (kokku 123), teemad 1 kuni 7.
 - **KT2 · Gaasid ja elekter** (kogu I nädal 8 ja kogu II): 63 tunnis ja kodus lahendatud ülesannet, 32 sarnast ja kontrolltöö 4 varianti (12 ülesannet, detailse lahenduskäiguga), kokku 107, teemad 8 kuni 15:
   ideaalse gaasi olekuvõrrand, siseenergia ja I seadus, Coulombi seadus, väljatugevus ja potentsiaal, laengu liikumine ja mahtuvus, tarbijate ühendusviisid, suletud vooluahelad, KT2 variandid.
+- **Eksam · Teooriaküsimused**: kõik 225 eksami kordamisküsimust 16 teemas. Vastused on kirjutatud ainult kursuse konspektide järgi, iga vastuse all on allikas (fail ja lehekülg).
+  Vihje avab vastuse osad ja tuletuskäigu sammhaaval, tuletuste samme saab ise järjestada, joonised on SVG-na, lõpus enesehindamine (ei teadnud / osaliselt / teadsin).
+  Küsimustele 217 kuni 222 ja 225 konspektides vastust ei ole, küsimustele 12, 216, 223 ja 224 on vastus osaline.
 
-Igas ülesandes:
+Igas KT ülesandes:
 
 - sammud: valemi valik, avaldamine, vahetulemused, lõppvastus koos ühikuga, jõudude või väljavektorite joonestamine, järjestamine;
 - igal sammul vihje, „Näita vastust“ ja selgitus; täielik lahenduskäik eraldi nupust;
@@ -34,6 +37,9 @@ js/formulas2.js    KT2 valemid, konstandid, tähised
 js/data/b1...b7.js KT1 ülesanded
 js/data/b8...b14.js KT2 ülesanded
 js/data/b15.js     KT2 variandid
+js/exam/questions.js  eksamiküsimuste tekstid
+js/exam/a1...a6.js    eksami vastused (funktsioon A, vt js/core.js)
+js/exam/fig.js        eksami joonised
 ```
 
 Valemid kuvatakse KaTeX-iga (laaditakse jsDelivr CDN-ist).

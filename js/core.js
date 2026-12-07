@@ -18,15 +18,35 @@ window.BLOCKS = {
   12: 'Laengu liikumine, mahtuvus',
   13: 'Tarbijate ühendusviisid',
   14: 'Suletud vooluahelad',
-  15: 'KT2 variandid'
+  15: 'KT2 variandid',
+  16: 'Kinemaatika',
+  17: 'Relatiivsusteooria alused',
+  18: 'Newtoni seadused, inertsijõud, mass',
+  19: 'Hõõrde- ja takistusjõud',
+  20: 'Töö, võimsus, energia',
+  21: 'Gravitatsioon',
+  22: 'Impulss ja põrked',
+  23: 'Aine ehitus, soojus, vedelikud',
+  24: 'Ideaalne gaas, termodünaamika',
+  25: 'Elektrostaatika',
+  26: 'Alalisvool',
+  27: 'Magnetism',
+  28: 'Elektromagnetiline induktsioon',
+  29: 'Geomeetriline optika',
+  30: 'Laineoptika',
+  31: 'Aatom ja kiirgus'
 };
 
 /* Kontrolltööd. Iga KT-l on oma teemad. */
 window.KTS = {
   1: { short: 'KT1', name: 'Mehaanika', sub: 'Füüs. ül. kogu I · mehaanika', blocks: [1, 2, 3, 4, 5, 6, 7] },
-  2: { short: 'KT2', name: 'Gaasid ja elekter', sub: 'Kogu I ja II · termodünaamika, elektrostaatika, alalisvool', blocks: [8, 9, 10, 11, 12, 13, 14, 15] }
+  2: { short: 'KT2', name: 'Gaasid ja elekter', sub: 'Kogu I ja II · termodünaamika, elektrostaatika, alalisvool', blocks: [8, 9, 10, 11, 12, 13, 14, 15] },
+  3: { short: 'Eksam', name: 'Teooriaküsimused', sub: 'LAJSA eksami 225 kordamisküsimust', blocks: [16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31] }
 };
-function ktOf(b) { return b >= 8 ? 2 : 1; }
+function ktOf(b) { return b >= 16 ? 3 : b >= 8 ? 2 : 1; }
+
+/* Eksami teemade viimased küsimuse numbrid (teema 16 = küsimused 1...7 jne). */
+const EXAM_LAST = { 16: 7, 17: 12, 18: 20, 19: 28, 20: 44, 21: 55, 22: 63, 23: 91, 24: 116, 25: 141, 26: 163, 27: 172, 28: 185, 29: 201, 30: 215, 31: 225 };
 
 window.KINDS = { T: 'Tunnis', K: 'Kodus', S: 'Sarnane', V: 'Variant' };
 
@@ -37,9 +57,17 @@ function P(o) {
   if (!o.id) o.id = String(o.n);
   if (!o.n) o.n = o.id;
   o.kt = ktOf(o.b);
-  o.uid = o.kt === 1 ? o.id : 'kt2-' + o.id;
-  if (o.src === undefined) o.src = o.kt === 1 ? 'I' : (parseInt(o.id, 10) >= 400 ? 'I' : 'II');
+  o.uid = o.kt === 1 ? o.id : (o.kt === 2 ? 'kt2-' : 'eksam-') + o.id;
+  if (o.src === undefined && o.kt < 3) o.src = o.kt === 1 ? 'I' : (parseInt(o.id, 10) >= 400 ? 'I' : 'II');
   window.PROBLEMS.push(o);
+}
+
+/* Eksamiküsimuse vastus (js/exam/a*.js). n = küsimuse number, küsimuse tekst tuleb failist js/exam/questions.js.
+   parts = [[pealkiri, sisu], ...]. Kui sisu on massiiv, on see tuletuskäik: sammud õiges järjekorras.
+   o = {src: konspekti koht, fig: SVG, note: märkus, miss: 'part' | 'full' kui konspektis vastus osaliselt või täiesti puudub} */
+function A(n, parts, o) {
+  const b = +Object.keys(EXAM_LAST).find(k => n <= EXAM_LAST[k]);
+  P(Object.assign({ id: String(n), b, k: 'E', text: window.EXAMQ[n - 1], parts }, o || {}));
 }
 
 /* Valikvastus. Õige variant algab tärniga '*'. Variandi järel '||' tuleb selgitus,

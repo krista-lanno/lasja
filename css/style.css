@@ -382,6 +382,56 @@ code { font-size: .9em; background: var(--accent-soft); padding: 1px 5px; border
 .solstep p { margin: 4px 0; }
 .mathfig { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); align-items: start; margin: 8px 0; }
 
+/* ---------- Eksamiküsimused ---------- */
+.pnr.ex { min-width: 30px; flex: none; font-variant-numeric: tabular-nums; }
+.pq { font-size: .84rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.badge.part { background: var(--info-soft); color: var(--info); }
+.badge.no { background: var(--bad-soft); color: var(--bad); }
+.exlab { display: block; margin: 16px 0 6px; font-size: .86rem; color: var(--muted); }
+.exnote { width: 100%; font: inherit; color: inherit; background: var(--panel); border: 1.5px solid var(--line); border-radius: 10px; padding: 10px 12px; resize: vertical; }
+.exnote:focus { outline: none; border-color: var(--accent); }
+.exhint { margin-top: 10px; padding: 8px 12px; background: var(--info-soft); border-radius: 8px; font-size: .95rem; overflow-x: auto; }
+.exhint ul { margin: 4px 0; padding-left: 22px; }
+.exhint p { margin: 6px 0; }
+#exOrder { display: grid; gap: 12px; margin-top: 12px; }
+#exOrder:empty { display: none; }
+#exOrder .otext { min-width: 0; overflow-x: auto; }
+#exBtns[hidden] { display: none; }
+#exAns { margin-top: 18px; border-top: 1px dashed var(--line); padding-top: 6px; }
+.expart { margin: 14px 0; overflow-x: auto; }
+.expart h4 { margin: 0 0 2px; font-size: 1rem; color: var(--accent); }
+.expart ul, .expart ol { margin: 4px 0; padding-left: 24px; }
+.expart li { margin: 5px 0; }
+.exder { border-left: 3px solid var(--line); margin-left: 6px !important; }
+.exder li::marker { color: var(--accent); font-weight: 700; }
+.exfig { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; margin: 14px 0; }
+.exfig figure { margin: 0; flex: 1 1 260px; max-width: 440px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
+.exfig figcaption { font-size: .86rem; color: var(--muted); margin-top: 6px; }
+.exfig svg.gsvg { max-width: 100%; display: block; }
+.exsrc { font-size: .84rem; color: var(--muted); margin-top: 12px; }
+.exgrade { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 16px; padding-top: 14px; border-top: 1px dashed var(--line); }
+.exgrade b { margin-right: 6px; }
+.btn.gno { color: var(--bad); border-color: var(--bad); }
+.btn.gpart { color: var(--info); border-color: var(--info); }
+.btn.gok { background: var(--good); border-color: var(--good); color: var(--panel); }
+.side-section[hidden], .btn[hidden] { display: none; }
+/* eksami jooniste värvid */
+.exfig .dash, .exfig .thin, .exfig .ac, .exfig .rd, .exfig .gr { fill: none; }
+.gsvg .ac { stroke: var(--accent); stroke-width: 2.6; } .gsvg .acf { fill: var(--accent); stroke: none; }
+.gsvg .rd { stroke: var(--pos); stroke-width: 2.6; } .gsvg .rdf { fill: var(--pos); stroke: none; }
+.gsvg .gr { stroke: var(--good); stroke-width: 2.6; } .gsvg .grf { fill: var(--good); stroke: none; }
+.gsvg .inf { fill: var(--ink); stroke: none; } .gsvg .muf { fill: var(--muted); stroke: none; }
+.gsvg .ol { stroke: var(--ink); stroke-width: 1.8; fill: none; }
+.gsvg .body { stroke: var(--ink); stroke-width: 1.8; fill: var(--accent-soft); }
+.gsvg .med { fill: color-mix(in srgb, var(--accent) 16%, transparent); stroke: none; }
+.gsvg .warm { fill: color-mix(in srgb, var(--pos) 18%, transparent); stroke: none; }
+.gsvg .solid { fill: var(--muted); stroke: none; }
+.gsvg .thick { stroke-width: 4; }
+.gsvg .dash.ac { stroke: var(--accent); stroke-width: 1.8; } .gsvg .dash.rd { stroke: var(--pos); stroke-width: 1.8; }
+
+.gsvg text.ac, .exfig text.ac { fill: var(--accent); stroke: none; font-weight: 700; } .gsvg text.rd, .exfig text.rd { fill: var(--pos); stroke: none; font-weight: 700; } .gsvg text.gr, .exfig text.gr { fill: var(--good); stroke: none; font-weight: 700; }
+.gsvg text.sm { font-size: 12px; } .gsvg text.mu { fill: var(--muted); }
+
 /* ---------- Telefon ---------- */
 @media (max-width: 820px) {
   .only-mobile { display: inline-block; }
